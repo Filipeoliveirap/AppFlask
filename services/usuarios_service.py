@@ -1,34 +1,57 @@
 from repository.usuario_repository import UsuarioRepository
-
+from models.Usuario import Usuario
+from models.UsuarioSchema import UsuarioSchema
+from marshmallow import ValidationError
+from helpers.logging import logger
 class UsuarioService:
     def __init__(self):
         self.repository = UsuarioRepository()
+        self.schema = UsuarioSchema()
 
     def listar_todos(self):
-        return self.repository.find_all(), 200
+        usuarios = self.repository.find_all()
+        return [u.to_json() for u in usuarios], 200
 
     def buscar_por_id(self, id_usuario: int):
         usuario = self.repository.find_by_id(id_usuario)
-        if not usuario:
+        if usuario is None:
             return {"erro": "Usuário não encontrado"}, 404
-        return usuario, 200
+        return usuario.to_json(), 200
 
     def criar(self, dados: dict):
-        new_id = self.repository.create(dados)
-        if not new_id:
+        try:
+            dados_validos = self.schema.load(dados)
+        except ValidationError as err:
+            logger.warning(f"erro de validacao ao criar usuario: {err.messages}")
+            return err.messages, 400
+
+        usuario = Usuario(**dados_validos)
+
+        novo_usuario = self.repository.create(usuario)
+        if novo_usuario is None:
+            logger.error(f"erro ao criar usuario {usuario.nome} no banco de dados")
             return {"erro": "Erro ao criar usuário"}, 500
 
-        dados["id"] = new_id
-        return dados, 201
-
+        usuario.id = novo_usuario.id
+        logger.info(f"criou usuario com id {usuario.id}")
+        return self.schema.dump(usuario), 201
     def atualizar(self, id_usuario: int, dados: dict):
-        sucesso = self.repository.update(id_usuario, dados)
-        if not sucesso:
+        try:
+            dados_validos = self.schema.load(dados)
+            logger.info(f"dados validados para atualizar usuario com id {id_usuario}")
+        except ValidationError as err:
+            logger.warning(f"erro de validacao ao atualizar usuario: {err.messages}")
+            return err.messages, 400
+
+        usuario = Usuario(id=id_usuario, **dados_validos)
+
+        if not self.repository.update(id_usuario, usuario):
+            logger.error(f"erro ao atualizar usuario com id {id_usuario} no banco de dados")
             return {"erro": "Usuário não encontrado"}, 404
-        return dados, 200
+
+        return usuario.to_json(), 200
 
     def deletar(self, id_usuario: int):
-        sucesso = self.repository.delete(id_usuario)
-        if not sucesso:
+        if not self.repository.delete(id_usuario):
             return {"erro": "Usuário não encontrado"}, 404
         return {"mensagem": "Usuário removido"}, 200

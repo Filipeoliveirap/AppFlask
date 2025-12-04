@@ -1,91 +1,81 @@
-import sqlite3
-import os
-
+from helpers.database.conexao import get_connection
+from models.Usuario import Usuario
+from helpers.logging import logger
 class UsuarioRepository:
-    def __init__(self):
-        base_dir = os.path.dirname(os.path.abspath(__file__))
-        self.database_path = os.path.join(base_dir, "..", "..", "censoescolar.db")
 
     def find_all(self):
         try:
-            conn = sqlite3.connect(self.database_path)
+            conn = get_connection()
             cursor = conn.cursor()
-            cursor.execute("SELECT id, nome, cpf, nascimento FROM tb_usuario")
+            cursor.execute("SELECT * FROM tb_usuario")
 
-            colunas = [col[0] for col in cursor.description]
-            usuarios = [dict(zip(colunas, row)) for row in cursor.fetchall()]
-
-            conn.close()
-            return usuarios
+            rows = cursor.fetchall()
+            logger.info(f"buscou todos os usuários, total: {len(rows)}")
+            return [Usuario.from_row(row) for row in rows]
         except Exception as e:
-            print(f"Erro ao buscar usuários: {e}")
+            logger.error(f"Erro ao buscar usuários: {e}")
             return []
 
     def find_by_id(self, id_usuario: int):
         try:
-            conn = sqlite3.connect(self.database_path)
+            conn = get_connection()
             cursor = conn.cursor()
 
-            cursor.execute("""SELECT id, nome, cpf, nascimento
-                              FROM tb_usuario WHERE id = ?""",
-                           (id_usuario,))
+            cursor.execute("SELECT * FROM tb_usuario WHERE id = ?", (id_usuario,))
             row = cursor.fetchone()
-            conn.close()
 
             if row:
-                colunas = ["id", "nome", "cpf", "nascimento"]
-                return dict(zip(colunas, row))
+                return Usuario.from_row(row)
             return None
         except Exception as e:
-            print(f"Erro ao buscar usuário por id: {e}")
+            logger.error(f"Erro ao buscar usuário por id: {e}")
             return None
 
-    def create(self, data: dict):
+    def create(self, usuario: Usuario):
         try:
-            conn = sqlite3.connect(self.database_path)
+            conn = get_connection()
             cursor = conn.cursor()
 
             cursor.execute("""
                 INSERT INTO tb_usuario (nome, cpf, nascimento)
                 VALUES (?, ?, ?)
-            """, (data["nome"], data["cpf"], data["nascimento"]))
+            """, (usuario.nome, usuario.cpf, usuario.nascimento))
 
             conn.commit()
-            new_id = cursor.lastrowid
-            conn.close()
-            return new_id
+            usuario.id = cursor.lastrowid
+            return usuario
         except Exception as e:
-            print(f"Erro ao criar usuário: {e}")
+            logger.error(f"Erro ao criar usuário: {e}")
             return None
 
-    def update(self, id_usuario: int, data: dict):
+    def update(self, id_usuario: int, usuario: Usuario):
         try:
-            conn = sqlite3.connect(self.database_path)
+            conn = get_connection()
             cursor = conn.cursor()
 
             cursor.execute("""
-                UPDATE tb_usuario SET nome=?, cpf=?, nascimento=?
+                UPDATE tb_usuario
+                SET nome=?, cpf=?, nascimento=?
                 WHERE id = ?
-            """, (data["nome"], data["cpf"], data["nascimento"], id_usuario))
+            """, (usuario.nome, usuario.cpf, usuario.nascimento, id_usuario))
 
             conn.commit()
             updated = cursor.rowcount > 0
-            conn.close()
             return updated
         except Exception as e:
-            print(f"Erro ao atualizar usuário: {e}")
+            logger.error(f"Erro ao atualizar usuário: {e}")
             return False
 
     def delete(self, id_usuario: int):
         try:
-            conn = sqlite3.connect(self.database_path)
+            conn = get_connection()
             cursor = conn.cursor()
 
             cursor.execute("DELETE FROM tb_usuario WHERE id = ?", (id_usuario,))
             conn.commit()
             deleted = cursor.rowcount > 0
-            conn.close()
             return deleted
+
         except Exception as e:
-            print(f"Erro ao deletar usuário: {e}")
+            logger.error(f"Erro ao deletar usuário: {e}")
             return False

@@ -1,110 +1,249 @@
-import sqlite3
-import os
+from helpers.database.conexao import get_connection
+from models.InstituicaoEnsino import InstituicaoEnsino
+from helpers.logging import logger
 
 class InstituicaoRepository:
-    def __init__(self):
-        base_dir = os.path.dirname(os.path.abspath(__file__))
-        self.database_path = os.path.join(base_dir, "..", "..", "censoescolar.db")
 
-    def connect(self):
-        return sqlite3.connect(self.database_path)
+    def row_para_model(self, row):
+        if row is None:
+            return None
+
+        return InstituicaoEnsino(
+            id=row["id"],
+            co_entidade=row["co_entidade"],
+            no_entidade=row["no_entidade"],
+            no_uf=row["no_uf"],
+            sg_uf=row["sg_uf"],
+            co_uf=row["co_uf"],
+            no_municipio=row["no_municipio"],
+            co_municipio=row["co_municipio"],
+            no_mesorregiao=row["no_mesorregiao"],
+            co_mesorregiao=row["co_mesorregiao"],
+            no_microrregiao=row["no_microrregiao"],
+            co_microrregiao=row["co_microrregiao"],
+            no_regiao=row["no_regiao"],
+            co_regiao=row["co_regiao"],
+            nu_ano_censo=row["nu_ano_censo"],
+            qt_mat_bas=row["qt_mat_bas"],
+            qt_mat_prof=row["qt_mat_prof"],
+            qt_mat_eja=row["qt_mat_eja"],
+            qt_mat_esp=row["qt_mat_esp"],
+            qt_mat_fund=row["qt_mat_fund"],
+            qt_mat_inf=row["qt_mat_inf"],
+            qt_mat_med=row["qt_mat_med"],
+            qt_mat_zr_na=row["qt_mat_zr_na"],
+            qt_mat_zr_rur=row["qt_mat_zr_rur"],
+            qt_mat_zr_urb=row["qt_mat_zr_urb"],
+            qt_mat_total=row["qt_mat_total"],
+            nu_ranking=row["nu_ranking"]
+        )
 
     def find_all(self):
         try:
-            conn = self.connect()
+            conn = get_connection()
             cursor = conn.cursor()
-            query = """
-                SELECT codigo, nome, co_uf, co_municipio,
-                       qt_mat_bas, qt_mat_inf, qt_mat_fund,
-                       qt_mat_med, qt_mat_prof, qt_mat_esp
-                FROM tb_instituicao
-            """
-            cursor.execute(query)
+            cursor.execute("SELECT * FROM tb_instituicao")
+            rows = cursor.fetchall()
+            if rows:
+                logger.info(f"encontrou {len(rows)} instituicoes")
+            else:
+                logger.info("Nenhuma instituicao encontrada")
 
-            colunas = [c[0] for c in cursor.description]
-            instituicoes = [dict(zip(colunas, row)) for row in cursor.fetchall()]
-
-            conn.close()
-            return instituicoes
+            return [self.row_para_model(row) for row in rows]
         except Exception as e:
-            print(f"Falha ao buscar instituições: {e}")
+            logger.error(f"Erro ao buscar instituicoes: {e}")
+            return []
+    def buscar_por_id(self, id_instituicao):
+        try:
+            conn = get_connection()
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM tb_instituicao WHERE id = ?", (id_instituicao,))
+            row = cursor.fetchone()
+            if row:
+                logger.info(f"encontrou instituicao com id {id_instituicao}")
+                return self.row_para_model(row)
+            logger.warning(f"instituicao com id {id_instituicao} nao encontrada")
+            return None 
+        except Exception as e:
+            logger.error(f"Erro ao buscar instituicao com id {id_instituicao}: {e}")
+            return None
+       
+    def buscar_por_ano(self, ano):
+        try:
+            conn = get_connection()
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM tb_instituicao WHERE nu_ano_censo = ?", (ano,))
+            rows = cursor.fetchall()
+            if rows:
+                logger.info(f"encontrou {len(rows)} instituicoes com ano {ano}")
+                return [self.row_para_model(row) for row in rows]
+            logger.warning(f"Nenhuma instituicao encontrada para o ano {ano}")
+            return []
+        except Exception as e:
+            logger.error(f"Erro ao buscar instituicoes com ano {ano}: {e}")
             return []
 
-    def buscar_por_id(self, id_instituicao: int):
+    def create(self, inst: InstituicaoEnsino):
         try:
-            conn = self.connect()
+            conn = get_connection()
             cursor = conn.cursor()
-            query = """
-                SELECT codigo, nome, co_uf, co_municipio,
-                       qt_mat_bas, qt_mat_inf, qt_mat_fund,
-                       qt_mat_med, qt_mat_prof, qt_mat_esp
-                FROM tb_instituicao
-                WHERE codigo = ?
-            """
-            cursor.execute(query, (id_instituicao,))
-            row = cursor.fetchone()
-            conn.close()
 
-            if row:
-                colunas = ["codigo", "nome", "co_uf", "co_municipio",
-                           "qt_mat_bas", "qt_mat_inf", "qt_mat_fund",
-                           "qt_mat_med", "qt_mat_prof", "qt_mat_esp"]
-                return dict(zip(colunas, row))
-            return None
-        except sqlite3.Error as e:
-            print(f"Erro ao buscar instituição por id: {e}")
-            return None
-
-    def create(self, data: dict):
-        try:
-            conn = self.connect()
-            cursor = conn.cursor()
             cursor.execute("""
                 INSERT INTO tb_instituicao (
-                    codigo, nome, co_uf, co_municipio,
-                    qt_mat_bas, qt_mat_inf, qt_mat_fund,
-                    qt_mat_med, qt_mat_prof, qt_mat_esp
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, tuple(data.values()))
-            conn.commit()
-            conn.close()
-            return True
-        except Exception as e:
-            print(f"Erro ao inserir instituição: {e}")
-            return False
-
-    def update(self, id_instituicao: int, data: dict):
-        try:
-            conn = self.connect()
-            cursor = conn.cursor()
-            cursor.execute("""
-                UPDATE tb_instituicao SET
-                    nome=?, co_uf=?, co_municipio=?,
-                    qt_mat_bas=?, qt_mat_inf=?, qt_mat_fund=?,
-                    qt_mat_med=?, qt_mat_prof=?, qt_mat_esp=?
-                WHERE codigo = ?
+                    co_entidade, no_entidade, no_uf, sg_uf,
+                    co_uf, no_municipio, co_municipio,
+                    no_mesorregiao, co_mesorregiao,
+                    no_microrregiao, co_microrregiao,
+                    no_regiao, co_regiao,
+                    nu_ano_censo,
+                    qt_mat_bas, qt_mat_prof, qt_mat_eja, qt_mat_esp,
+                    qt_mat_fund, qt_mat_inf, qt_mat_med,
+                    qt_mat_zr_na, qt_mat_zr_rur, qt_mat_zr_urb,
+                    qt_mat_total, nu_ranking
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """, (
-                data["nome"], data["co_uf"], data["co_municipio"],
-                data["qt_mat_bas"], data["qt_mat_inf"], data["qt_mat_fund"],
-                data["qt_mat_med"], data["qt_mat_prof"], data["qt_mat_esp"],
+                inst.co_entidade, inst.no_entidade, inst.no_uf, inst.sg_uf,
+                inst.co_uf, inst.no_municipio, inst.co_municipio,
+                inst.no_mesorregiao, inst.co_mesorregiao,
+                inst.no_microrregiao, inst.co_microrregiao,
+                inst.no_regiao, inst.co_regiao,
+                inst.nu_ano_censo,
+                inst.qt_mat_bas, inst.qt_mat_prof, inst.qt_mat_eja, inst.qt_mat_esp,
+                inst.qt_mat_fund, inst.qt_mat_inf, inst.qt_mat_med,
+                inst.qt_mat_zr_na, inst.qt_mat_zr_rur, inst.qt_mat_zr_urb,
+                inst.qt_mat_total, inst.nu_ranking
+            ))
+
+            conn.commit()
+            inst.id = cursor.lastrowid
+            if inst.id:
+                logger.info(f"criou instituicao com id {inst.id}")
+            return inst
+        except Exception as e:
+            logger.error(f"Erro ao criar instituicao {inst.no_entidade}: {e}")
+            return None
+
+    def update(self, id_instituicao, inst):
+        try:
+            conn = get_connection()
+            cursor = conn.cursor()
+
+            cursor.execute("""
+                UPDATE tb_instituicao SET 
+                    co_entidade=?, no_entidade=?, no_uf=?, sg_uf=?,
+                    co_uf=?, no_municipio=?, co_municipio=?,
+                    no_mesorregiao=?, co_mesorregiao=?,
+                    no_microrregiao=?, co_microrregiao=?,
+                    no_regiao=?, co_regiao=?,
+                    nu_ano_censo=?,
+                    qt_mat_bas=?, qt_mat_prof=?, qt_mat_eja=?, qt_mat_esp=?,
+                    qt_mat_fund=?, qt_mat_inf=?, qt_mat_med=?,
+                    qt_mat_zr_na=?, qt_mat_zr_rur=?, qt_mat_zr_urb=?,
+                    qt_mat_total=?, nu_ranking=?
+                WHERE id=?
+            """, (
+                inst.co_entidade, inst.no_entidade, inst.no_uf, inst.sg_uf,
+                inst.co_uf, inst.no_municipio, inst.co_municipio,
+                inst.no_mesorregiao, inst.co_mesorregiao,
+                inst.no_microrregiao, inst.co_microrregiao,
+                inst.no_regiao, inst.co_regiao,
+                inst.nu_ano_censo,
+                inst.qt_mat_bas, inst.qt_mat_prof, inst.qt_mat_eja, inst.qt_mat_esp,
+                inst.qt_mat_fund, inst.qt_mat_inf, inst.qt_mat_med,
+                inst.qt_mat_zr_na, inst.qt_mat_zr_rur, inst.qt_mat_zr_urb,
+                inst.qt_mat_total, inst.nu_ranking,
                 id_instituicao
             ))
+
             conn.commit()
-            conn.close()
-            return cursor.rowcount > 0
+            atualizado = cursor.rowcount > 0
+            return atualizado
         except Exception as e:
-            print(f"Erro ao atualizar instituição: {e}")
+            logger.error(f"Erro ao atualizar instituicao com id {id_instituicao}: {e}")
             return False
 
-    def delete(self, id_instituicao: int):
+    def delete(self, id_instituicao):
         try:
-            conn = self.connect()
+            conn = get_connection()
             cursor = conn.cursor()
-            cursor.execute("DELETE FROM tb_instituicao WHERE codigo = ?", (id_instituicao,))
+            cursor.execute("DELETE FROM tb_instituicao WHERE id=?", (id_instituicao,))
             conn.commit()
-            conn.close()
-            return cursor.rowcount > 0
+            removido = cursor.rowcount > 0
+            if removido:
+                logger.info(f"removeu instituicao com id {id_instituicao}")
+            return removido
         except Exception as e:
-            print(f"Erro ao deletar instituição: {e}")
+            logger.error(f"Erro ao remover instituicao com id {id_instituicao}: {e}")
             return False
+
+    def get_paginated(self, page, page_size):
+        try:
+            conn = get_connection()
+            cursor = conn.cursor()
+
+            offset = (page - 1) * page_size
+
+            cursor.execute("SELECT * FROM tb_instituicao LIMIT ? OFFSET ?", (page_size, offset))
+            rows = cursor.fetchall()
+            data = [self.row_para_model(row) for row in rows]
+
+            cursor.execute("SELECT COUNT(*) AS total FROM tb_instituicao")
+            total = cursor.fetchone()["total"]
+
+            logger.info(f"buscou pagina {page} de instituicoes com tamanho {page_size}")
+
+            total_pages = (total + page_size - 1) // page_size
+
+            return {
+                "page": page,
+                "page_size": page_size,
+                "total": total,
+                "total_pages": total_pages,
+                "data": data
+            }
+        except Exception as e:
+            logger.error(f"Erro ao buscar instituicoes paginadas: {e}")
+            return {}
+    def calcular_novo_ranking(self, qt_total):
+        conn = get_connection()
+        cursor = conn.cursor()
+
+        cursor.execute("""
+            SELECT COUNT(*) + 1 AS pos
+            FROM tb_instituicao
+            WHERE qt_mat_total > ?
+        """, (qt_total,))
+
+        row = cursor.fetchone()
+        return row["pos"] if row else 1
+    
+    def empurrar_ranking_para_baixo(self, ranking):
+        conn = get_connection()
+        cursor = conn.cursor()
+
+        cursor.execute("""
+            UPDATE tb_instituicao
+            SET nu_ranking = nu_ranking + 1
+            WHERE nu_ranking >= ?
+        """, (ranking,))
+
+        conn.commit()
+    
+    def compactar_ranking_apos_delete(self, ranking_apagado):
+        conn = get_connection()
+        cursor = conn.cursor()
+
+        cursor.execute("""
+            UPDATE tb_instituicao
+            SET nu_ranking = nu_ranking - 1
+            WHERE nu_ranking > ?
+        """, (ranking_apagado,))
+
+        conn.commit()
+    def buscar_ranking(self, id_inst):
+        conn = get_connection()
+        cursor = conn.cursor()
+
+        cursor.execute("SELECT nu_ranking FROM tb_instituicao WHERE id = ?", (id_inst,))
+        row = cursor.fetchone()
+        return row["nu_ranking"] if row else None
