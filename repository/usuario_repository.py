@@ -21,7 +21,7 @@ class UsuarioRepository:
             conn = get_connection()
             cursor = conn.cursor()
 
-            cursor.execute("SELECT * FROM tb_usuario WHERE id = ?", (id_usuario,))
+            cursor.execute("SELECT * FROM tb_usuario WHERE id = %s", (id_usuario,))
             row = cursor.fetchone()
 
             if row:
@@ -38,11 +38,12 @@ class UsuarioRepository:
 
             cursor.execute("""
                 INSERT INTO tb_usuario (nome, cpf, nascimento)
-                VALUES (?, ?, ?)
+                VALUES (%s, %s, %s)
+                RETURNING id
             """, (usuario.nome, usuario.cpf, usuario.nascimento))
 
             conn.commit()
-            usuario.id = cursor.lastrowid
+            usuario.id = cursor.fetchone()["id"]
             return usuario
         except Exception as e:
             logger.error(f"Erro ao criar usuário: {e}")
@@ -55,8 +56,8 @@ class UsuarioRepository:
 
             cursor.execute("""
                 UPDATE tb_usuario
-                SET nome=?, cpf=?, nascimento=?
-                WHERE id = ?
+                SET nome=%s, cpf=%s, nascimento=%s
+                WHERE id = %s
             """, (usuario.nome, usuario.cpf, usuario.nascimento, id_usuario))
 
             conn.commit()
@@ -71,7 +72,7 @@ class UsuarioRepository:
             conn = get_connection()
             cursor = conn.cursor()
 
-            cursor.execute("DELETE FROM tb_usuario WHERE id = ?", (id_usuario,))
+            cursor.execute("DELETE FROM tb_usuario WHERE id = %s", (id_usuario,))
             conn.commit()
             deleted = cursor.rowcount > 0
             return deleted

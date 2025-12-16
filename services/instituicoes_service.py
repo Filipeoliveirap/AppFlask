@@ -35,22 +35,31 @@ class InstituicaoService:
     def criar(self, dados: dict):
         try:
             dados_validos = self.schema.load(dados)
+            instituicao = InstituicaoEnsino(**dados_validos)
+            instituicao.qt_mat_total = calcular_total_matriculas(instituicao)
+
+            ranking = self.repository.calcular_novo_ranking(
+                instituicao.qt_mat_total
+            )
+
+            self.repository.empurrar_ranking_para_baixo(ranking)
+            instituicao.nu_ranking = ranking
+            self.repository.create(instituicao)
+
+            return instituicao.to_json(), 201
+
         except ValidationError as err:
-            logger.warning(f"Validação falhou ao criar instituição: {err.messages}")
+            logger.warning(
+                f"Validação falhou ao criar instituição: {err.messages}"
+            )
             return err.messages, 400
-        
-        instituicao = InstituicaoEnsino(**dados_validos)
-        instituicao.qt_mat_total = calcular_total_matriculas(instituicao)
-        ranking = self.repository.calcular_novo_ranking(instituicao.qt_mat_total)
-        self.repository.empurrar_ranking_para_baixo(ranking)
-        instituicao.nu_ranking = ranking
 
-        inst_criada = self.repository.create(instituicao)
-        if inst_criada is None:
-            logger.error(f"erro ao criar instituicao {instituicao.no_entidade} no banco de dados")
-            return {"erro": "Erro ao criar instituição"}, 500
+        except Exception as e:
+            logger.exception(
+                "Erro inesperado ao criar instituição"
+            )
+            return {"erro": str(e)}, 500
 
-        return instituicao.to_json(), 201
 
     def atualizar(self, id_inst: int, dados: dict):
         inst_existente = self.repository.buscar_por_id(id_inst)

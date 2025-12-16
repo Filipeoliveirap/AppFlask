@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS tb_instituicao (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id SERIAL PRIMARY KEY,
     co_entidade INTEGER NOT NULL,
     no_entidade TEXT NOT NULL,
     no_uf TEXT,
@@ -28,10 +28,10 @@ CREATE TABLE IF NOT EXISTS tb_instituicao (
     nu_ranking INTEGER
 );
 
-
 CREATE TABLE IF NOT EXISTS tb_usuario (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        nome TEXT NOT NULL,
-        cpf TEXT NOT NULL,
-        nascimento DATE NOT NULL
+    id SERIAL PRIMARY KEY,
+    nome TEXT NOT NULL,
+    cpf TEXT NOT NULL,
+    nascimento DATE NOT NULL
 );
+

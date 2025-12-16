@@ -58,3 +58,7 @@ Thumbs.db
 instance/
 *.sqlite3
 *.log
+
+#csv file
+*.csv
+
