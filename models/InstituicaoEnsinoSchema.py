@@ -1,8 +1,7 @@
 
 from marshmallow import fields
-from flask_marshmallow import Marshmallow
+from extensions import ma
 
-ma = Marshmallow()
 class InstituicaoEnsinoSchema(ma.Schema):
     no_entidade = fields.Str(required=True, error_messages={"required": "O nome da entidade é obrigatório."})
     co_entidade = fields.Int(required=True, error_messages={"required": "O código da entidade é obrigatório."})

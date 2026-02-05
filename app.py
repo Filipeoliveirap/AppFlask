@@ -1,25 +1,24 @@
-from flask import Flask, jsonify
-from flask_marshmallow import Marshmallow
-from models.InstituicaoEnsinoSchema import ma
+from flask import Flask
+from extensions import ma
+from flask_restful import Api
 
-app = Flask(__name__)
-ma = Marshmallow()  
+from resources.usuario_resource import UsuarioListResource, UsuarioResource
+from resources.instituicao_resource import InstituicaoListResource, InstituicaoResource
+from resources.home_resource import HomeResources
+
+app = Flask(__name__)  
 ma.init_app(app)
+api = Api(app)
 
-from controllers.usuarios_controller import usuarios_bp
-from controllers.instituicoes_controller import instituicoes_bp
+api.add_resource(HomeResources, '/')
 
+api.add_resource(UsuarioListResource, "/usuarios")              
+api.add_resource(UsuarioResource, "/usuarios/<int:id_usuario>")
 
-
-@app.get("/")
-def index():
-    return jsonify({"versao": "2.0.0"}), 200
-
-app.register_blueprint(usuarios_bp)
-app.register_blueprint(instituicoes_bp)
+api.add_resource(InstituicaoListResource, "/instituicoes")              
+api.add_resource(InstituicaoResource, "/instituicoes/<int:id_instituicao>") 
 
 
-ma.init_app(app)
 
 if __name__ == "__main__":
     app.run(debug=True)

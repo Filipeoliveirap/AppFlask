@@ -1,7 +1,7 @@
-from app import ma
 from marshmallow import fields, validates, ValidationError
 import re
 from datetime import datetime
+from extensions import ma
 
 class UsuarioSchema(ma.Schema):
     id = fields.Int(dump_only=True)

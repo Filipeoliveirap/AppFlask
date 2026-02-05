@@ -36,20 +36,27 @@ class UsuarioService:
         logger.info(f"criou usuario com id {usuario.id}")
         return self.schema.dump(usuario), 201
     def atualizar(self, id_usuario: int, dados: dict):
+        logger.info(f"dados recebidos para atualizar: {dados}")
         try:
-            dados_validos = self.schema.load(dados)
+            dados_validos = self.schema.load(dados, partial=True)  # <--- aqui
             logger.info(f"dados validados para atualizar usuario com id {id_usuario}")
         except ValidationError as err:
             logger.warning(f"erro de validacao ao atualizar usuario: {err.messages}")
             return err.messages, 400
 
-        usuario = Usuario(id=id_usuario, **dados_validos)
+        usuario_existente = self.repository.find_by_id(id_usuario)
+        if usuario_existente is None:
+            return {"erro": "Usuário não encontrado"}, 404
 
-        if not self.repository.update(id_usuario, usuario):
+        # Atualiza apenas os campos enviados
+        for campo, valor in dados_validos.items():
+            setattr(usuario_existente, campo, valor)
+
+        if not self.repository.update(id_usuario, usuario_existente):
             logger.error(f"erro ao atualizar usuario com id {id_usuario} no banco de dados")
             return {"erro": "Usuário não encontrado"}, 404
 
-        return usuario.to_json(), 200
+        return usuario_existente.to_json(), 200
 
     def deletar(self, id_usuario: int):
         if not self.repository.delete(id_usuario):

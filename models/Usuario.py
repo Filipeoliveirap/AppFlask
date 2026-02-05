@@ -21,7 +21,7 @@ class Usuario:
             "id": self.id,
             "nome": self.nome,
             "cpf": self.cpf,
-            "nascimento": self.nascimento
+            "nascimento": self.nascimento.isoformat() if self.nascimento else None
         }
 
     def to_json(self):

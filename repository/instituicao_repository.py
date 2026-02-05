@@ -128,8 +128,6 @@ class InstituicaoRepository:
             logger.error(f"Erro ao criar instituicao {inst.no_entidade}: {e}")
             return None
 
-        
-
 
     def update(self, id_instituicao, inst):
         try:
